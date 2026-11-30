@@ -4,6 +4,18 @@ Can a model trained on short sequences still detect a single target token among 
 
 The summer study compares constant, fixed-logarithmic and learned-logarithmic attention scaling. The fall follow-up asks how input sequence length during training affects the scaling coefficient and score margin at matched optimizer update counts. The code here runs the summer binary detection experiment.
 
+## Reproduce summer Table 1
+
+From the repository root, run the following command with Python 3.12. It uses only the standard library and prints the table in Markdown.
+
+```shell
+python reproduce/summer_table1.py
+```
+
+The [seed-level CSV](results/summer/table1_seeds.csv) contains the measurements at input length 10,000,000 for eight combinations of attention scaling and training budget, each with seeds 0–4. Each run evaluated 25 positive and 25 negative examples. The script reads these measurements directly and requires no training or GPU.
+
+The run label gives the number of training epochs. Continuous columns show the mean ± sample standard deviation over seeds. The score margin $\Delta$ is the target score minus the non-target score, and $c$ is the learned log-scaling coefficient. The script computes $c\Delta$ for each seed before averaging. Target attention $p_t$, logit and accuracy are measured on positive examples. Positive accuracy was identical across all five seeds within each condition.
+
 ## Run a CPU smoke test
 
 From the repository root, create a Python 3.12 environment. In PowerShell on Windows, run
