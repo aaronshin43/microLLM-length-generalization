@@ -24,19 +24,34 @@ The run label gives the number of training epochs. Continuous columns show the m
 
 ### Retrain one seed from Table 1
 
-The [replay script](reproduce/replay_attention_scaling_seed.py) starts the learned-log model from seed 0, trains it on 10-token inputs for 200 epochs (6,400 updates), and evaluates it at seven lengths up to 10 million tokens. This reproduces one of the five seeds in the **Learned log (200)** row.
+The [replay script](reproduce/replay_attention_scaling_seed.py) trains from seed 0 on 10-token inputs, then evaluates at seven lengths from 10 to 10 million tokens. Each mode reproduces one of the five seeds in its Table 1 row. The fixed-log mode corresponds to **Log (50)** in the table.
 
-With a Python 3.12 environment active and a CUDA-capable NVIDIA GPU, run these commands from the repository root.
+With a Python 3.12 environment active and a CUDA-capable NVIDIA GPU, install the dependencies from the repository root.
 
 ```shell
 python -m pip install torch==2.12.0+cu126 --index-url https://download.pytorch.org/whl/cu126
 python -m pip install -r requirements.txt
-python reproduce/replay_attention_scaling_seed.py
 ```
 
-The replay took 41 seconds on Windows with Python 3.12.10, PyTorch 2.12.0+cu126 and a GeForce RTX 4060 Laptop GPU (8 GB). The largest evaluation chunk holds 50 ten-million-token sequences in host memory (about 4 GB for the token IDs alone).
+Run any one of these commands. Omitting `--mode` runs `learned-log`.
 
-At 10 million tokens, the run classified all 25 positives and 25 negatives correctly. Mean target attention on positives was 0.9999784231185913 and their mean logit was 6.357098579406738. The script checks every field against the [published seed row](results/attention_scaling/table1_seeds.csv) at its stored precision. It prints any differing fields and exits with an error on mismatch. Other PyTorch builds or GPUs may differ in the last digits. Each invocation saves its configuration, checkpoint and metrics in a fresh directory under `runs/`.
+```shell
+python reproduce/replay_attention_scaling_seed.py --mode constant
+python reproduce/replay_attention_scaling_seed.py --mode fixed-log
+python reproduce/replay_attention_scaling_seed.py --mode learned-log
+```
+
+All three replays matched every field in the corresponding [published seed row](results/attention_scaling/table1_seeds.csv) at its stored precision. For each mode we also compared the five CSVs written by the runner with the original experiment outputs and found them byte-identical. All final checkpoint tensors matched exactly. The table below shows rounded results at 10 million tokens. Attention and logit are means over the 25 positive examples.
+
+| Mode | Epochs | Updates | Target attention | Positive logit | Positives correct | Negatives correct |
+|---|---:|---:|---:|---:|---:|---:|
+| `constant` | 50 | 1,600 | 0.001004 | −3.2046 | 0/25 | 25/25 |
+| `fixed-log` | 50 | 1,600 | 1.000000 | 3.1749 | 25/25 | 25/25 |
+| `learned-log` | 200 | 6,400 | 0.999978 | 6.3571 | 25/25 | 25/25 |
+
+On Windows with Python 3.12.10, PyTorch 2.12.0+cu126 and a GeForce RTX 4060 Laptop GPU (8 GB), allow about 20 seconds for either 50-epoch run and 40 seconds for the 200-epoch run. The largest evaluation chunk holds 50 ten-million-token sequences in host memory (about 4 GB for the token IDs alone).
+
+Each invocation writes its configuration, checkpoint and metrics to a fresh directory under `runs/`. If a field differs, the script prints its expected and observed values and exits with an error. Other PyTorch builds or GPUs may differ in the last digits.
 
 ### Figure 1. Target attention and classifier response across sequence lengths
 
