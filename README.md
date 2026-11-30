@@ -16,6 +16,20 @@ The [seed-level CSV](results/summer/table1_seeds.csv) contains the measurements 
 
 The run label gives the number of training epochs. Continuous columns show the mean ± sample standard deviation over seeds. The score margin $\Delta$ is the target score minus the non-target score, and $c$ is the learned log-scaling coefficient. The script computes $c\Delta$ for each seed before averaging. Target attention $p_t$, logit and accuracy are measured on positive examples. Positive accuracy was identical across all five seeds within each condition.
 
+## Reproduce summer Figure 1
+
+![Mean target attention and positive-example logit by sequence length for six training conditions](results/summer/figure1.png)
+
+Each curve averages seeds 0–4 at seven sequence lengths from 10 to 10 million tokens. Shading spans one sample standard deviation across seeds. Both panels use the same 25 positive examples per run and length.
+
+With Matplotlib installed (see `requirements.txt`), run the following command from the repository root to regenerate the PNG and vector PDF.
+
+```shell
+python reproduce/summer_figure1.py
+```
+
+[Figure PDF](results/summer/figure1.pdf) · [Seed-level measurements](results/summer/figure1_seeds.csv)
+
 ## Run a CPU smoke test
 
 From the repository root, create a Python 3.12 environment. In PowerShell on Windows, run
