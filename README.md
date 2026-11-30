@@ -2,33 +2,35 @@
 
 Can a model trained on short sequences still detect a single target token among millions of distractors? This repository starts with a reduced attention model in which one query attends over token embeddings. The model trains on synthetic sequences generated locally.
 
-The summer study compares constant, fixed-logarithmic and learned-logarithmic attention scaling. The fall follow-up asks how input sequence length during training affects the scaling coefficient and score margin at matched optimizer update counts. The code here runs the summer binary detection experiment.
+## Attention scaling for length generalization
 
-## Reproduce summer Table 1
+We test whether scaling attention scores with sequence length helps the model detect a rare target. We compare a constant scale with two logarithmic rules, one with a fixed coefficient and one with a learned coefficient. Table 1 compares the detectors at 10 million tokens. Figure 1 traces how much attention reaches the target and how the classifier responds as sequence length increases.
+
+### Table 1. Target detection at 10 million tokens
 
 From the repository root, run the following command with Python 3.12. It uses only the standard library and prints the table in Markdown.
 
 ```shell
-python reproduce/summer_table1.py
+python reproduce/attention_scaling_table1.py
 ```
 
-The [seed-level CSV](results/summer/table1_seeds.csv) contains the measurements at input length 10,000,000 for eight combinations of attention scaling and training budget, each with seeds 0–4. Each run evaluated 25 positive and 25 negative examples. The script reads these measurements directly and requires no training or GPU.
+The [seed-level CSV](results/attention_scaling/table1_seeds.csv) contains the measurements at input length 10,000,000 for eight combinations of attention scaling and training budget, each with seeds 0–4. Each run evaluated 25 positive and 25 negative examples. The script reads these measurements directly and requires no training or GPU.
 
 The run label gives the number of training epochs. Continuous columns show the mean ± sample standard deviation over seeds. The score margin $\Delta$ is the target score minus the non-target score, and $c$ is the learned log-scaling coefficient. The script computes $c\Delta$ for each seed before averaging. Target attention $p_t$, logit and accuracy are measured on positive examples. Positive accuracy was identical across all five seeds within each condition.
 
-## Reproduce summer Figure 1
+### Figure 1. Target attention and classifier response across sequence lengths
 
-![Mean target attention and positive-example logit by sequence length for six training conditions](results/summer/figure1.png)
+![Mean target attention and positive-example logit by sequence length for six training conditions](results/attention_scaling/figure1.png)
 
 Each curve averages seeds 0–4 at seven sequence lengths from 10 to 10 million tokens. Shading spans one sample standard deviation across seeds. Both panels use the same 25 positive examples per run and length.
 
 With Matplotlib installed (see `requirements.txt`), run the following command from the repository root to regenerate the PNG and vector PDF.
 
 ```shell
-python reproduce/summer_figure1.py
+python reproduce/attention_scaling_figure1.py
 ```
 
-[Figure PDF](results/summer/figure1.pdf) · [Seed-level measurements](results/summer/figure1_seeds.csv)
+[Figure PDF](results/attention_scaling/figure1.pdf) · [Seed-level measurements](results/attention_scaling/figure1_seeds.csv)
 
 ## Run a CPU smoke test
 

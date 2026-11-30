@@ -1,11 +1,11 @@
-"""Print summer Table 1 in Markdown using the archived 10M-token measurements."""
+"""Print Table 1 for the attention scaling study in Markdown using the archived 10M-token measurements."""
 
 import csv
 from pathlib import Path
 from statistics import mean, stdev
 
 
-SEED_DATA = Path(__file__).resolve().parents[1] / "results" / "summer" / "table1_seeds.csv"
+SEED_DATA = Path(__file__).resolve().parents[1] / "results" / "attention_scaling" / "table1_seeds.csv"
 CONDITIONS = {
     "constant": ("Constant", (50, 100, 1000)),
     "log": ("Log", (50,)),

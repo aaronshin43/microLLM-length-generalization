@@ -1,4 +1,4 @@
-"""Draw summer Figure 1 from the archived measurements."""
+"""Draw Figure 1 for the attention scaling study from the archived measurements."""
 
 import csv
 import statistics
@@ -16,7 +16,7 @@ matplotlib.rcParams.update({
     "mathtext.fontset": "stix",
 })
 
-RESULTS = Path(__file__).resolve().parents[1] / "results" / "summer"
+RESULTS = Path(__file__).resolve().parents[1] / "results" / "attention_scaling"
 
 RUN_SPECS = [
     ("constant_e50", "Constant (50)", "#0072B2", "-", "o"),
