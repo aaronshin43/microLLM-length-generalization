@@ -18,6 +18,22 @@ The [seed-level CSV](results/attention_scaling/table1_seeds.csv) contains the me
 
 The run label gives the number of training epochs. Continuous columns show the mean ± sample standard deviation over seeds. The score margin $\Delta$ is the target score minus the non-target score, and $c$ is the learned log-scaling coefficient. The script computes $c\Delta$ for each seed before averaging. Target attention $p_t$, logit and accuracy are measured on positive examples. Positive accuracy was identical across all five seeds within each condition.
 
+### Retrain one seed from Table 1
+
+The [replay script](reproduce/replay_attention_scaling_seed.py) starts the learned-log model from seed 0, trains it on 10-token inputs for 200 epochs (6,400 updates), and evaluates it at seven lengths up to 10 million tokens. This reproduces one of the five seeds in the **Learned log (200)** row.
+
+With a Python 3.12 environment active and a CUDA-capable NVIDIA GPU, run these commands from the repository root.
+
+```shell
+python -m pip install torch==2.12.0+cu126 --index-url https://download.pytorch.org/whl/cu126
+python -m pip install -r requirements.txt
+python reproduce/replay_attention_scaling_seed.py
+```
+
+The replay took 41 seconds on Windows with Python 3.12.10, PyTorch 2.12.0+cu126 and a GeForce RTX 4060 Laptop GPU (8 GB). The largest evaluation chunk holds 50 ten-million-token sequences in host memory (about 4 GB for the token IDs alone).
+
+At 10 million tokens, the run classified all 25 positives and 25 negatives correctly. Mean target attention on positives was 0.9999784231185913 and their mean logit was 6.357098579406738. The script checks every field against the [published seed row](results/attention_scaling/table1_seeds.csv) at its stored precision. It prints any differing fields and exits with an error on mismatch. Other PyTorch builds or GPUs may differ in the last digits. Each invocation saves its configuration, checkpoint and metrics in a fresh directory under `runs/`.
+
 ### Figure 1. Target attention and classifier response across sequence lengths
 
 ![Mean target attention and positive-example logit by sequence length for six training conditions](results/attention_scaling/figure1.png)
