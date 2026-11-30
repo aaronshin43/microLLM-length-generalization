@@ -6,6 +6,8 @@ Can a model trained on short sequences still detect a single target token among 
 
 We test whether scaling attention scores with sequence length helps the model detect a rare target. We compare a constant scale with two logarithmic rules, one with a fixed coefficient and one with a learned coefficient. Table 1 compares the detectors at 10 million tokens. Figure 1 traces how much attention reaches the target and how the classifier responds as sequence length increases.
 
+[Why we studied attention scaling](docs/why-we-studied-attention-scaling.md)
+
 ### Table 1. Target detection at 10 million tokens
 
 From the repository root, run the following command with Python 3.12. It uses only the standard library and prints the table in Markdown.
