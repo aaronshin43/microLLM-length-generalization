@@ -24,7 +24,7 @@ The run label gives the number of training epochs. Continuous columns show the m
 
 ### Retrain one seed from Table 1
 
-The [replay script](reproduce/replay_attention_scaling_seed.py) trains from seed 0 on 10-token inputs, then evaluates at seven lengths from 10 to 10 million tokens. Each mode reproduces one of the five seeds in its Table 1 row. The fixed-log mode corresponds to **Log (50)** in the table.
+The [replay script](reproduce/replay_attention_scaling_seed.py) trains one of the 40 published mode, epoch and seed combinations on 10-token inputs, then evaluates at seven lengths up to 10 million tokens. The fixed-log mode corresponds to **Log (50)** in Table 1.
 
 With a Python 3.12 environment active and a CUDA-capable NVIDIA GPU, install the dependencies from the repository root.
 
@@ -33,21 +33,28 @@ python -m pip install torch==2.12.0+cu126 --index-url https://download.pytorch.o
 python -m pip install -r requirements.txt
 ```
 
-Run any one of these commands. Omitting `--mode` runs `learned-log`.
+Choose an epoch count for the mode below and a seed from 0 through 4. The seed defaults to 0 and the mode defaults to `learned-log`. Each mode has its own default epoch count.
+
+| Mode | Table 1 epochs | Default epochs |
+|---|---|---:|
+| `constant` | 50, 100, 1000 | 50 |
+| `fixed-log` | 50 | 50 |
+| `learned-log` | 50, 100, 200, 400 | 200 |
+
+For example, this command retrains seed 4 of **Learned log (100)** and checks its 10-million-token result against that seed's row in the [published CSV](results/attention_scaling/table1_seeds.csv).
 
 ```shell
-python reproduce/replay_attention_scaling_seed.py --mode constant
-python reproduce/replay_attention_scaling_seed.py --mode fixed-log
-python reproduce/replay_attention_scaling_seed.py --mode learned-log
+python reproduce/replay_attention_scaling_seed.py --mode learned-log --epochs 100 --seed 4
 ```
 
-All three replays matched every field in the corresponding [published seed row](results/attention_scaling/table1_seeds.csv) at its stored precision. For each mode we also compared the five CSVs written by the runner with the original experiment outputs and found them byte-identical. All final checkpoint tensors matched exactly. The table below shows rounded results at 10 million tokens. Attention and logit are means over the 25 positive examples.
+We checked all 40 selections against the archived runs. We also retrained the four combinations below from initialization on CUDA. For these runs, every published field matched at its stored precision, the five CSVs written by the runner matched the original files byte for byte, and all final checkpoint tensors matched exactly. Results below are rounded. Attention and logit are means over the 25 positive examples at 10 million tokens.
 
-| Mode | Epochs | Updates | Target attention | Positive logit | Positives correct | Negatives correct |
-|---|---:|---:|---:|---:|---:|---:|
-| `constant` | 50 | 1,600 | 0.001004 | −3.2046 | 0/25 | 25/25 |
-| `fixed-log` | 50 | 1,600 | 1.000000 | 3.1749 | 25/25 | 25/25 |
-| `learned-log` | 200 | 6,400 | 0.999978 | 6.3571 | 25/25 | 25/25 |
+| Mode | Epochs | Seed | Updates | Target attention | Positive logit | Positives correct | Negatives correct |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `constant` | 50 | 0 | 1,600 | 0.001004 | −3.2046 | 0/25 | 25/25 |
+| `fixed-log` | 50 | 0 | 1,600 | 1.000000 | 3.1749 | 25/25 | 25/25 |
+| `learned-log` | 200 | 0 | 6,400 | 0.999978 | 6.3571 | 25/25 | 25/25 |
+| `learned-log` | 100 | 4 | 3,200 | 0.998983 | 4.5664 | 25/25 | 25/25 |
 
 On Windows with Python 3.12.10, PyTorch 2.12.0+cu126 and a GeForce RTX 4060 Laptop GPU (8 GB), allow about 20 seconds for either 50-epoch run and 40 seconds for the 200-epoch run. The largest evaluation chunk holds 50 ten-million-token sequences in host memory (about 4 GB for the token IDs alone).
 

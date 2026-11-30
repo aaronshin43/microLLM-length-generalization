@@ -1,4 +1,4 @@
-"""Train a seed-0 attention scaling condition and compare its 10M result to Table 1."""
+"""Train one attention scaling condition and seed and compare its 10M result to Table 1."""
 
 import argparse
 import csv
@@ -9,11 +9,11 @@ import subprocess
 import sys
 import tempfile
 
-from attention_scaling_table1 import SEED_DATA
+from attention_scaling_table1 import CONDITIONS, SEED_DATA
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Map each public mode to its runner name and Table 1 training budget.
+# Map each public mode to its runner name and default epoch count.
 REPLAY_MODES = {
     "constant": ("constant", 50),
     "fixed-log": ("log", 50),
@@ -21,13 +21,15 @@ REPLAY_MODES = {
 }
 
 
-def check_result(run_dir, mode="learned-log"):
-    alpha_mode, epochs = REPLAY_MODES[mode]
+def check_result(run_dir, mode="learned-log", epochs=None, seed=0):
+    alpha_mode, default_epochs = REPLAY_MODES[mode]
+    if epochs is None:
+        epochs = default_epochs
     with SEED_DATA.open(encoding="utf-8", newline="") as source:
         reference, = (
             row for row in csv.DictReader(source)
             if (row["alpha_mode"], row["epochs"], row["seed"], row["length"])
-            == (alpha_mode, str(epochs), "0", "10000000")
+            == (alpha_mode, str(epochs), str(seed), "10000000")
         )
     with (run_dir / "metrics_by_length.csv").open(encoding="utf-8", newline="") as source:
         measured, = (row for row in csv.DictReader(source) if row["length"] == reference["length"])
@@ -42,7 +44,7 @@ def check_result(run_dir, mode="learned-log"):
     ]
     if differences:
         raise SystemExit("Table 1 seed row differs:\n" + "\n".join(differences))
-    print(f"Exact match to Table 1: {mode} ({epochs} epochs), seed 0, 10,000,000 tokens.")
+    print(f"Exact match to Table 1: {mode} ({epochs} epochs), seed {seed}, 10,000,000 tokens.")
 
 
 def main():
@@ -51,16 +53,24 @@ def main():
         "--mode", choices=REPLAY_MODES, default="learned-log",
         help="Attention scaling condition to replay (default: %(default)s).",
     )
-    mode = parser.parse_args().mode
-    alpha_mode, epochs = REPLAY_MODES[mode]
+    parser.add_argument("--seed", type=int, choices=range(5), default=0,
+                        help="Table 1 training seed (default: %(default)s).")
+    parser.add_argument("--epochs", type=int, help="Training budget for the selected Table 1 mode.")
+    args = parser.parse_args()
+    alpha_mode, default_epochs = REPLAY_MODES[args.mode]
+    epochs = default_epochs if args.epochs is None else args.epochs
+    allowed_epochs = CONDITIONS[alpha_mode][1]
+    if epochs not in allowed_epochs:
+        choices = ", ".join(map(str, allowed_epochs))
+        parser.error(f"--mode {args.mode} supports --epochs {choices}")
     runs = ROOT / "runs"
     runs.mkdir(exist_ok=True)
-    run_dir = Path(tempfile.mkdtemp(prefix=f"{alpha_mode}_e{epochs}_s0_", dir=runs))
+    run_dir = Path(tempfile.mkdtemp(prefix=f"{alpha_mode}_e{epochs}_s{args.seed}_", dir=runs))
     print(f"Writing the replay to {run_dir}", flush=True)
     subprocess.run(
         [
             sys.executable, str(ROOT / "src" / "stage3_simplified_attention.py"),
-            "--output-dir", str(run_dir), "--device", "cuda", "--seed", "0",
+            "--output-dir", str(run_dir), "--device", "cuda", "--seed", str(args.seed),
             "--alpha-mode", alpha_mode, "--alpha-log-scale-init", "-5",
             "--train-length", "10", "--epochs", str(epochs), "--batch-size", "64",
             "--train-examples", "2000", "--val-examples", "500", "--d-head", "2",
@@ -74,7 +84,7 @@ def main():
         env={**os.environ, "CUBLAS_WORKSPACE_CONFIG": ":4096:8"},
         check=True,
     )
-    check_result(run_dir, mode)
+    check_result(run_dir, args.mode, epochs, args.seed)
 
 
 if __name__ == "__main__":
