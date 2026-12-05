@@ -74,6 +74,25 @@ python reproduce/attention_scaling_figure1.py
 
 [Figure PDF](results/attention_scaling/figure1.pdf) · [Seed-level measurements](results/attention_scaling/figure1_seeds.csv)
 
+### Table 2. Predicted failure lengths
+
+All ten learned-log runs at 50 and 100 epochs detected a single target at 10 million tokens. In each run, $c\Delta<1$, so the target's attention eventually falls below the classifier threshold $p^\ast$. Table 2 estimates the crossing length $n^\ast$ from the learned parameters. For example, the 100-epoch run at seed 4 gives a prediction near $10^{34.4}$ tokens. Direct evaluation stopped at $10^7$.
+
+Run the following command with Python 3.12 from the repository root. It uses only the standard library.
+
+```shell
+python reproduce/attention_scaling_table2.py
+```
+
+The [script](reproduce/attention_scaling_table2.py) reads the score margin $\Delta$ and coefficient $c$ at their stored precision from the [Table 1 CSV](results/attention_scaling/table1_seeds.csv). It takes the ten classifier thresholds as inputs at the three-decimal precision published in [Appendix A](https://dnulab.org/student-reports/summer2026/shin.pdf). It calculates the failure lengths using the large-length approximation below. All ten rows agree with Table 2 at the displayed precision.
+
+```math
+\log_{10} n^\ast \approx
+\frac{\Delta+\ln((1-p^\ast)/p^\ast)}{(1-c\Delta)\ln 10}.
+```
+
+To compute a threshold independently after retraining, use the classifier weights and bias in `metrics_by_length.csv`. With $w_t$ and $w_u$ denoting the target and non-target weights and $\beta$ the bias, $p^\ast=-(w_u+\beta)/(w_t-w_u)$.
+
 ## Run a CPU smoke test
 
 From the repository root, create a Python 3.12 environment. In PowerShell on Windows, run
