@@ -47,7 +47,7 @@ For example, this command retrains seed 4 of **Learned log (100)** and checks it
 python reproduce/replay_attention_scaling_seed.py --mode learned-log --epochs 100 --seed 4
 ```
 
-We checked all 40 selections against the archived runs. We retrained 13 of the 40 combinations from initialization on CUDA, including all ten runs in Table 2. For all 13 replays, every published field matched at its stored precision, the five CSVs written by the runner matched the original files byte for byte, and all final checkpoint tensors matched exactly. The four examples below show rounded results. Attention and logit are means over the 25 positive examples at 10 million tokens.
+We checked all 40 selections against the archived runs. We retrained 14 of the 40 combinations from initialization on CUDA, including all ten runs in Table 2. For all 14 replays, every published field matched at its stored precision, the five CSVs written by the runner matched the original files byte for byte, and all final checkpoint tensors matched exactly. The four examples below show rounded results. Attention and logit are means over the 25 positive examples at 10 million tokens.
 
 | Mode | Epochs | Seed | Updates | Target attention | Positive logit | Positives correct | Negatives correct |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -73,6 +73,30 @@ python reproduce/attention_scaling_figure1.py
 ```
 
 [Figure PDF](results/attention_scaling/figure1.pdf) · [Seed-level measurements](results/attention_scaling/figure1_seeds.csv)
+
+### Figure 2 and Appendix A. Learned query and key matrices
+
+![Readout query, target and non-target keys, and their difference](results/attention_scaling/figure2.png)
+
+For learned-log scaling at 200 epochs and seed 1, the readout query gives the target a score of 4.799 and the non-target a score of −4.237. Their difference gives the margin $\Delta=9.036$. The arrows show one learned representation of that separation.
+
+With the plotting dependencies installed, print both Appendix A matrices and the scores, and regenerate the PNG and vector PDF.
+
+```shell
+python reproduce/attention_scaling_figure2.py
+```
+
+The [full-precision matrices](results/attention_scaling/figure2_matrices.json) use the report's row convention. Transposing each PyTorch projection weight puts the target in the first row and the non-target in the second. The last token is always a non-target, so the second row of $W_Q$ supplies $q_u$. The script uses full precision for the scores and rounds the vectors to three decimals before plotting, as in the original figure.
+
+To retrain this example on CUDA and compare all eight matrix entries with the published values, run
+
+```shell
+python reproduce/replay_attention_scaling_seed.py --mode learned-log --epochs 200 --seed 1
+```
+
+The replay checks Table 1 and writes Figure 2 under the new run's `figures/` directory. To check an existing replay, run `python reproduce/attention_scaling_figure2.py --run-dir RUN_DIR` with its directory. On the reference setup, the retrained matrices matched exactly, all printed values agreed with Appendix A and the mechanism section, and the PNG matched the original byte for byte.
+
+[Figure PDF](results/attention_scaling/figure2.pdf) · [Reproduction script](reproduce/attention_scaling_figure2.py)
 
 ### Table 2. Predicted failure lengths
 

@@ -88,6 +88,10 @@ def main():
     check_result(run_dir, args.mode, epochs, args.seed)
     if alpha_mode == "learned_log" and epochs in table2.EPOCHS:
         table2.print_table([run_dir])
+    if (alpha_mode, epochs, args.seed) == ("learned_log", 200, 1):
+        from attention_scaling_figure2 import reproduce
+
+        reproduce(run_dir)
 
 
 if __name__ == "__main__":
