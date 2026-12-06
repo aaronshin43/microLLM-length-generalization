@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+import attention_scaling_table2 as table2
 from attention_scaling_table1 import CONDITIONS, SEED_DATA
 
 
@@ -85,6 +86,8 @@ def main():
         check=True,
     )
     check_result(run_dir, args.mode, epochs, args.seed)
+    if alpha_mode == "learned_log" and epochs in table2.EPOCHS:
+        table2.print_table([run_dir])
 
 
 if __name__ == "__main__":

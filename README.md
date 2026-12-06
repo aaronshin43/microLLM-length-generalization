@@ -47,7 +47,7 @@ For example, this command retrains seed 4 of **Learned log (100)** and checks it
 python reproduce/replay_attention_scaling_seed.py --mode learned-log --epochs 100 --seed 4
 ```
 
-We checked all 40 selections against the archived runs. We also retrained the four combinations below from initialization on CUDA. For these runs, every published field matched at its stored precision, the five CSVs written by the runner matched the original files byte for byte, and all final checkpoint tensors matched exactly. Results below are rounded. Attention and logit are means over the 25 positive examples at 10 million tokens.
+We checked all 40 selections against the archived runs. We retrained 13 of the 40 combinations from initialization on CUDA, including all ten runs in Table 2. For all 13 replays, every published field matched at its stored precision, the five CSVs written by the runner matched the original files byte for byte, and all final checkpoint tensors matched exactly. The four examples below show rounded results. Attention and logit are means over the 25 positive examples at 10 million tokens.
 
 | Mode | Epochs | Seed | Updates | Target attention | Positive logit | Positives correct | Negatives correct |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -76,22 +76,32 @@ python reproduce/attention_scaling_figure1.py
 
 ### Table 2. Predicted failure lengths
 
-All ten learned-log runs at 50 and 100 epochs detected a single target at 10 million tokens. In each run, $c\Delta<1$, so the target's attention eventually falls below the classifier threshold $p^\ast$. Table 2 estimates the crossing length $n^\ast$ from the learned parameters. For example, the 100-epoch run at seed 4 gives a prediction near $10^{34.4}$ tokens. Direct evaluation stopped at $10^7$.
+All ten learned-log runs at 50 and 100 epochs detected a single target at 10 million tokens. In each run, $c\Delta<1$, so the target's attention eventually falls below the classifier threshold $p^\ast$. Table 2 estimates the crossing length $n^\ast$. For example, the 100-epoch run at seed 4 gives a prediction near $10^{34.4}$ tokens. Direct evaluation stopped at $10^7$.
 
-Run the following command with Python 3.12 from the repository root. It uses only the standard library.
+**Rebuild the table from saved parameters.** Run this command from the repository root with Python 3.12. It uses only the standard library.
 
 ```shell
 python reproduce/attention_scaling_table2.py
 ```
 
-The [script](reproduce/attention_scaling_table2.py) reads the score margin $\Delta$ and coefficient $c$ at their stored precision from the [Table 1 CSV](results/attention_scaling/table1_seeds.csv). It takes the ten classifier thresholds as inputs at the three-decimal precision published in [Appendix A](https://dnulab.org/student-reports/summer2026/shin.pdf). It calculates the failure lengths using the large-length approximation below. All ten rows agree with Table 2 at the displayed precision.
+**Check a trained model.** The CUDA replay above also checks Table 2 for learned-log runs at 50 or 100 epochs. For example, the first command below retrains one seed and checks both tables. To check an existing replay, replace `RUN_DIR` in the second command with the directory printed by the first. You can pass several directories after `--run-dir`.
+
+```shell
+python reproduce/replay_attention_scaling_seed.py --mode learned-log --epochs 50 --seed 0
+python reproduce/attention_scaling_table2.py --run-dir RUN_DIR
+```
+
+The [parameter CSV](results/attention_scaling/table2_parameters.csv) comes from ten models retrained with the public runner. For each checkpoint, the [script](reproduce/attention_scaling_table2.py) computes $\Delta=q_u^\top(k_t-k_u)/\sqrt{2}$ and applies softplus to the learned scale parameter to obtain $c$, both in double precision. Table 1 uses evaluation averages, so the last digits can differ. The other three fields are the classifier weights $w_t,w_u$ and bias $\beta$. With `--run-dir`, the script compares all five values against the CSV at stored precision.
+
+The script computes the decision threshold and the large-length approximation from [Appendix A](https://dnulab.org/student-reports/summer2026/shin.pdf).
 
 ```math
+p^\ast=-\frac{w_u+\beta}{w_t-w_u},\qquad
 \log_{10} n^\ast \approx
 \frac{\Delta+\ln((1-p^\ast)/p^\ast)}{(1-c\Delta)\ln 10}.
 ```
 
-To compute a threshold independently after retraining, use the classifier weights and bias in `metrics_by_length.csv`. With $w_t$ and $w_u$ denoting the target and non-target weights and $\beta$ the bias, $p^\ast=-(w_u+\beta)/(w_t-w_u)$.
+It also solves $p_t(n)=p^\ast$ by bisection in log length using the exact attention formula. The check fails if the two exponents differ when rounded to one decimal place. All ten rows match the report at its displayed precision.
 
 ## Run a CPU smoke test
 
