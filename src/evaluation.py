@@ -1,4 +1,4 @@
-"""Evaluate the Stage 3 binary detector across input lengths and diagnostic slices."""
+"""Evaluate the binary detector across input lengths and diagnostic slices."""
 
 from __future__ import annotations
 
@@ -7,21 +7,21 @@ import math
 import torch
 
 if __package__:
-    from .stage3_data import (
+    from .data import (
         iter_eval_batches,
         non_target_token_ids,
         target_position_bucket,
         target_token_ids,
     )
-    from .stage3_model import SimplifiedLastQueryAttentionClassifier
+    from .model import SimplifiedLastQueryAttentionClassifier
 else:
-    from stage3_data import (
+    from data import (
         iter_eval_batches,
         non_target_token_ids,
         target_position_bucket,
         target_token_ids,
     )
-    from stage3_model import SimplifiedLastQueryAttentionClassifier
+    from model import SimplifiedLastQueryAttentionClassifier
 
 
 DEFAULT_EVAL_CHUNK_EXAMPLES = 50
@@ -230,7 +230,7 @@ def evaluate_length(
             if target_id.lt(0).any() or target_id.ge(target_token_count).any():
                 raise RuntimeError("Positive examples must have valid target token ids.")
             if final_query_id.lt(target_token_count).any():
-                raise RuntimeError("Final query token must be non-target in Stage 3 evaluation.")
+                raise RuntimeError("Final query token must be non-target during evaluation.")
             target_score = raw_scores.gather(1, target_position.unsqueeze(1)).squeeze(1)
             non_target_mask = torch.ones_like(raw_scores, dtype=torch.bool)
             non_target_mask.scatter_(1, target_position.unsqueeze(1), False)

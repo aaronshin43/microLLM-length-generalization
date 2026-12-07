@@ -1,4 +1,4 @@
-"""Synthetic target-token datasets and deterministic batch generation for Stage 3."""
+"""Synthetic target-token datasets and deterministic batch generation."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ def repeated_balanced_values(values: list[Any], count: int, *, start_index: int 
     return [values[(start_index + index) % len(values)] for index in range(count)]
 
 
-def make_stage3_dataset_from_counts(
+def make_dataset_from_counts(
     *,
     length: int,
     positive_count: int,
@@ -103,7 +103,7 @@ def make_stage3_dataset_from_counts(
     non_target_token_count: int,
     non_target_sampling: str,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Create a Stage 3 dataset with explicit positive and negative counts."""
+    """Create a dataset with explicit positive and negative counts."""
 
     if length < 2:
         raise ValueError("length must be at least 2 for the exactly-one-target setup.")
@@ -200,7 +200,7 @@ def make_two_token_dataset(
 
     positive_count = examples // 2
     negative_count = examples - positive_count
-    return make_stage3_dataset_from_counts(
+    return make_dataset_from_counts(
         length=length,
         positive_count=positive_count,
         negative_count=negative_count,
@@ -225,7 +225,7 @@ def make_stratified_eval_dataset(
     positive_stratum_offset: int = 0,
     negative_final_query_offset: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Create a stratified Stage 3 evaluation dataset.
+    """Create a stratified evaluation dataset.
 
     Positive strata use the Cartesian product of active diagnostic dimensions:
     target-position bucket, final query non-target token id, and target token id.
@@ -371,7 +371,7 @@ def make_eval_dataset(
     """Create one evaluation chunk using the selected sampling mode."""
 
     if eval_sampling_mode == "random":
-        return make_stage3_dataset_from_counts(
+        return make_dataset_from_counts(
             length=length,
             positive_count=positive_count,
             negative_count=negative_count,
@@ -473,7 +473,7 @@ def make_multilength_loaders(
     """Create one loader per training length.
 
     Different sequence lengths cannot be placed in one TensorDataset without padding.
-    Padding would change the attended length, so Stage 3B keeps each batch single-length
+    Padding would change the attended length, so the loader keeps each batch single-length
     and shuffles the order of length-specific batches during training.
     """
 

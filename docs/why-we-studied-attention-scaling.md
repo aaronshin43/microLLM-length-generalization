@@ -1,7 +1,6 @@
 # Why we studied attention scaling
 
-A transformer trained on short sequences could give a lone target token a high attention score and still classify the sequence as having no target. As the number of competing tokens grows, how large a score advantage does the target need to retain its share of attention
-?
+A transformer trained on short sequences could give a lone target token a high attention score and still classify the sequence as having no target. As the number of competing tokens grows, how large a score advantage does the target need to retain its share of attention?
 
 ## Why did the transformer miss a lone target?
 

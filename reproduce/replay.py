@@ -1,4 +1,4 @@
-"""Train one attention scaling condition and seed and compare its 10M result to Table 1."""
+"""Retrain one Table 1 seed and verify its results against the published data."""
 
 import argparse
 import csv
@@ -9,8 +9,12 @@ import subprocess
 import sys
 import tempfile
 
-import attention_scaling_table2 as table2
-from attention_scaling_table1 import CONDITIONS, SEED_DATA
+if __package__:
+    from . import table2
+    from .table1 import CONDITIONS, SEED_DATA
+else:
+    import table2
+    from table1 import CONDITIONS, SEED_DATA
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,7 +74,7 @@ def main():
     print(f"Writing the replay to {run_dir}", flush=True)
     subprocess.run(
         [
-            sys.executable, str(ROOT / "src" / "stage3_simplified_attention.py"),
+            sys.executable, str(ROOT / "src" / "train.py"),
             "--output-dir", str(run_dir), "--device", "cuda", "--seed", str(args.seed),
             "--alpha-mode", alpha_mode, "--alpha-log-scale-init", "-5",
             "--train-length", "10", "--epochs", str(epochs), "--batch-size", "64",
@@ -89,7 +93,10 @@ def main():
     if alpha_mode == "learned_log" and epochs in table2.EPOCHS:
         table2.print_table([run_dir])
     if (alpha_mode, epochs, args.seed) == ("learned_log", 200, 1):
-        from attention_scaling_figure2 import reproduce
+        if __package__:
+            from .figure2 import reproduce
+        else:
+            from figure2 import reproduce
 
         reproduce(run_dir)
 

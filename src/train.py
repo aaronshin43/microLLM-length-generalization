@@ -1,4 +1,4 @@
-"""Train Stage 3: empirical simplified length-aware attention model."""
+"""Train a single-query target detector and evaluate it across sequence lengths."""
 
 from __future__ import annotations
 
@@ -15,84 +15,21 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 if __package__:
-    from .stage3_data import (
-        NON_TARGET_TOKEN_ID,
-        TARGET_POSITION,
-        TARGET_TOKEN_ID,
-        chunk_label_counts,
-        first_non_target_token_id,
-        iter_eval_batches,
-        make_eval_dataset,
-        make_loader,
-        make_multilength_loaders,
-        make_stage3_dataset_from_counts,
-        make_stratified_eval_dataset,
-        make_two_token_dataset,
-        non_target_token_ids,
-        position_bucket_values,
-        repeated_balanced_values,
-        sample_non_target_tokens,
-        sample_position_from_bucket,
-        sample_target_tokens,
-        target_position_bucket,
-        target_token_ids,
-    )
-    from .stage3_evaluation import (
-        DEFAULT_EVAL_CHUNK_EXAMPLES,
-        DEFAULT_EVAL_SAMPLING_MODE,
-        add_train_delta_theory,
-        binary_accuracy,
-        evaluate_length,
-        generalized_target_attention_theory,
-        mean_or_nan,
-        summarize_position_buckets,
-        target_attention_theory,
-    )
-    from .stage3_model import SimplifiedLastQueryAttentionClassifier
+    from . import data, evaluation
+    from .model import SimplifiedLastQueryAttentionClassifier
 else:
-    from stage3_data import (
-        NON_TARGET_TOKEN_ID,
-        TARGET_POSITION,
-        TARGET_TOKEN_ID,
-        chunk_label_counts,
-        first_non_target_token_id,
-        iter_eval_batches,
-        make_eval_dataset,
-        make_loader,
-        make_multilength_loaders,
-        make_stage3_dataset_from_counts,
-        make_stratified_eval_dataset,
-        make_two_token_dataset,
-        non_target_token_ids,
-        position_bucket_values,
-        repeated_balanced_values,
-        sample_non_target_tokens,
-        sample_position_from_bucket,
-        sample_target_tokens,
-        target_position_bucket,
-        target_token_ids,
-    )
-    from stage3_evaluation import (
-        DEFAULT_EVAL_CHUNK_EXAMPLES,
-        DEFAULT_EVAL_SAMPLING_MODE,
-        add_train_delta_theory,
-        binary_accuracy,
-        evaluate_length,
-        generalized_target_attention_theory,
-        mean_or_nan,
-        summarize_position_buckets,
-        target_attention_theory,
-    )
-    from stage3_model import SimplifiedLastQueryAttentionClassifier
+    import data
+    import evaluation
+    from model import SimplifiedLastQueryAttentionClassifier
 
 
 @dataclass(frozen=True)
-class Stage3Config:
+class TrainingConfig:
     """Configuration for the simplified attention validation experiment."""
 
     seed: int = 42
     device: str = "auto"
-    output_dir: str = "runs/stage3_simplified_attention"
+    output_dir: str = "runs/attention_scaling"
     alpha_mode: str = "constant"
     train_length: int = 10
     train_lengths: tuple[int, ...] = ()
@@ -103,8 +40,8 @@ class Stage3Config:
     train_examples: int = 2_000
     val_examples: int = 500
     test_examples: int = 50
-    eval_chunk_examples: int = DEFAULT_EVAL_CHUNK_EXAMPLES
-    eval_sampling_mode: str = DEFAULT_EVAL_SAMPLING_MODE
+    eval_chunk_examples: int = evaluation.DEFAULT_EVAL_CHUNK_EXAMPLES
+    eval_sampling_mode: str = evaluation.DEFAULT_EVAL_SAMPLING_MODE
     eval_lengths: tuple[int, ...] = (10, 100, 1000, 10000, 100000, 1000000, 5000000, 10000000)
     batch_size: int = 64
     eval_batch_size: int = 16
@@ -117,7 +54,7 @@ class Stage3Config:
 
 
 def project_dir() -> Path:
-    """Return the infinite_generalization project directory."""
+    """Return the repository root."""
 
     return Path(__file__).resolve().parents[1]
 
@@ -126,15 +63,15 @@ def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed", type=int, default=Stage3Config.seed)
-    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default=Stage3Config.device)
-    parser.add_argument("--output-dir", type=str, default=Stage3Config.output_dir)
+    parser.add_argument("--seed", type=int, default=TrainingConfig.seed)
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default=TrainingConfig.device)
+    parser.add_argument("--output-dir", type=str, default=TrainingConfig.output_dir)
     parser.add_argument(
         "--alpha-mode",
         choices=("constant", "log", "learned_log"),
-        default=Stage3Config.alpha_mode,
+        default=TrainingConfig.alpha_mode,
     )
-    parser.add_argument("--train-length", type=int, default=Stage3Config.train_length)
+    parser.add_argument("--train-length", type=int, default=TrainingConfig.train_length)
     parser.add_argument(
         "--train-lengths",
         type=int,
@@ -145,65 +82,65 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--target-position-mode",
         choices=("fixed_start", "nonfinal_random"),
-        default=Stage3Config.target_position_mode,
+        default=TrainingConfig.target_position_mode,
         help="Positive target placement mode.",
     )
     parser.add_argument(
         "--target-token-count",
         type=int,
-        default=Stage3Config.target_token_count,
+        default=TrainingConfig.target_token_count,
         help="Number of target token types. Token ids are 0 through this value minus 1.",
     )
     parser.add_argument(
         "--non-target-token-count",
         type=int,
-        default=Stage3Config.non_target_token_count,
+        default=TrainingConfig.non_target_token_count,
         help="Number of non-target token types after the target token id range.",
     )
     parser.add_argument(
         "--non-target-sampling",
         choices=("uniform",),
-        default=Stage3Config.non_target_sampling,
+        default=TrainingConfig.non_target_sampling,
         help="Sampling distribution for non-target token positions.",
     )
-    parser.add_argument("--train-examples", type=int, default=Stage3Config.train_examples)
-    parser.add_argument("--val-examples", type=int, default=Stage3Config.val_examples)
-    parser.add_argument("--test-examples", type=int, default=Stage3Config.test_examples)
+    parser.add_argument("--train-examples", type=int, default=TrainingConfig.train_examples)
+    parser.add_argument("--val-examples", type=int, default=TrainingConfig.val_examples)
+    parser.add_argument("--test-examples", type=int, default=TrainingConfig.test_examples)
     parser.add_argument(
         "--eval-chunk-examples",
         type=int,
-        default=Stage3Config.eval_chunk_examples,
+        default=TrainingConfig.eval_chunk_examples,
         help="Maximum number of evaluation examples generated at once.",
     )
     parser.add_argument(
         "--eval-sampling-mode",
         choices=("random", "stratified"),
-        default=Stage3Config.eval_sampling_mode,
+        default=TrainingConfig.eval_sampling_mode,
         help="Evaluation sampling mode.",
     )
     parser.add_argument(
         "--eval-lengths",
         type=int,
         nargs="+",
-        default=list(Stage3Config.eval_lengths),
+        default=list(TrainingConfig.eval_lengths),
         help="Evaluation lengths, e.g. --eval-lengths 10 100 1000.",
     )
-    parser.add_argument("--batch-size", type=int, default=Stage3Config.batch_size)
-    parser.add_argument("--eval-batch-size", type=int, default=Stage3Config.eval_batch_size)
-    parser.add_argument("--epochs", type=int, default=Stage3Config.epochs)
+    parser.add_argument("--batch-size", type=int, default=TrainingConfig.batch_size)
+    parser.add_argument("--eval-batch-size", type=int, default=TrainingConfig.eval_batch_size)
+    parser.add_argument("--epochs", type=int, default=TrainingConfig.epochs)
     parser.add_argument(
         "--max-train-steps",
         type=int,
-        default=Stage3Config.max_train_steps,
+        default=TrainingConfig.max_train_steps,
         help="Optional optimizer update budget. Overrides epoch-limited training when set.",
     )
-    parser.add_argument("--learning-rate", type=float, default=Stage3Config.learning_rate)
-    parser.add_argument("--weight-decay", type=float, default=Stage3Config.weight_decay)
-    parser.add_argument("--d-head", type=int, default=Stage3Config.d_head)
+    parser.add_argument("--learning-rate", type=float, default=TrainingConfig.learning_rate)
+    parser.add_argument("--weight-decay", type=float, default=TrainingConfig.weight_decay)
+    parser.add_argument("--d-head", type=int, default=TrainingConfig.d_head)
     parser.add_argument(
         "--alpha-log-scale-init",
         type=float,
-        default=Stage3Config.alpha_log_scale_init,
+        default=TrainingConfig.alpha_log_scale_init,
     )
     parser.add_argument(
         "--smoke-test",
@@ -213,12 +150,12 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def build_config(args: argparse.Namespace) -> Stage3Config:
+def build_config(args: argparse.Namespace) -> TrainingConfig:
     """Build the experiment config, with tiny overrides for smoke tests."""
 
     output_dir = args.output_dir
-    if args.smoke_test and output_dir == Stage3Config.output_dir:
-        output_dir = "runs/stage3_simplified_attention_smoke"
+    if args.smoke_test and output_dir == TrainingConfig.output_dir:
+        output_dir = "runs/attention_scaling_smoke"
 
     train_lengths = tuple(args.train_lengths) if args.train_lengths else (args.train_length,)
     if not train_lengths:
@@ -242,7 +179,7 @@ def build_config(args: argparse.Namespace) -> Stage3Config:
     if args.eval_sampling_mode not in {"random", "stratified"}:
         raise ValueError(f"Unsupported eval sampling mode: {args.eval_sampling_mode}")
 
-    config = Stage3Config(
+    config = TrainingConfig(
         seed=args.seed,
         device=args.device,
         output_dir=output_dir,
@@ -272,7 +209,7 @@ def build_config(args: argparse.Namespace) -> Stage3Config:
     if not args.smoke_test:
         return config
 
-    return Stage3Config(
+    return TrainingConfig(
         seed=config.seed,
         device=config.device,
         output_dir=config.output_dir,
@@ -319,12 +256,12 @@ def resolve_device(name: str) -> torch.device:
 
 
 def unpack_batch(batch: tuple[torch.Tensor, ...]) -> tuple[torch.Tensor, torch.Tensor]:
-    """Return tokens and labels from a Stage 3 batch."""
+    """Return tokens and labels from a batch."""
 
     return batch[0], batch[1]
 
 
-def resolved_train_lengths(config: Stage3Config) -> tuple[int, ...]:
+def resolved_train_lengths(config: TrainingConfig) -> tuple[int, ...]:
     """Return the active training lengths, preserving backward compatibility."""
 
     return config.train_lengths if config.train_lengths else (config.train_length,)
@@ -370,7 +307,7 @@ def run_epoch(
 
     logits_cpu = torch.cat(all_logits)
     labels_cpu = torch.cat(all_labels)
-    return total_loss / total_examples, binary_accuracy(logits_cpu, labels_cpu)
+    return total_loss / total_examples, evaluation.binary_accuracy(logits_cpu, labels_cpu)
 
 
 def run_loaders_once(
@@ -443,7 +380,7 @@ def run_loaders_once(
 
     logits_cpu = torch.cat(all_logits)
     labels_cpu = torch.cat(all_labels)
-    return total_loss / total_examples, binary_accuracy(logits_cpu, labels_cpu), update_count
+    return total_loss / total_examples, evaluation.binary_accuracy(logits_cpu, labels_cpu), update_count
 
 
 def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -469,10 +406,10 @@ def save_model_checkpoint(
     path: Path,
     *,
     model: SimplifiedLastQueryAttentionClassifier,
-    config: Stage3Config,
+    config: TrainingConfig,
     optimizer_updates: int,
 ) -> None:
-    """Save a trained Stage 3 model checkpoint for mechanism analysis."""
+    """Save a trained detector checkpoint for mechanism analysis."""
 
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
@@ -484,12 +421,12 @@ def save_model_checkpoint(
             "train_length": config.train_length,
             "train_lengths": list(resolved_train_lengths(config)),
             "optimizer_updates": optimizer_updates,
-            "target_token_id": TARGET_TOKEN_ID,
+            "target_token_id": data.TARGET_TOKEN_ID,
             "target_token_count": config.target_token_count,
-            "target_token_ids": target_token_ids(config.target_token_count),
-            "non_target_token_id": first_non_target_token_id(config.target_token_count),
+            "target_token_ids": data.target_token_ids(config.target_token_count),
+            "non_target_token_id": data.first_non_target_token_id(config.target_token_count),
             "non_target_token_count": config.non_target_token_count,
-            "non_target_token_ids": non_target_token_ids(
+            "non_target_token_ids": data.non_target_token_ids(
                 config.target_token_count,
                 config.non_target_token_count,
             ),
@@ -510,7 +447,7 @@ def write_figures(output_dir: Path, rows: list[dict[str, Any]]) -> None:
         matplotlib.use("Agg", force=True)
         import matplotlib.pyplot as plt
     except ImportError:
-        print("matplotlib is not installed; skipped Stage 3 figures.")
+        print("matplotlib is not installed; skipped diagnostic figures.")
         return
 
     figure_dir = output_dir / "figures"
@@ -547,10 +484,10 @@ def write_figures(output_dir: Path, rows: list[dict[str, Any]]) -> None:
     ax.set_xscale("log")
     ax.set_xlabel("Sequence length")
     ax.set_ylabel("Target attention mass")
-    ax.set_title("Stage 3 theory vs empirical attention")
+    ax.set_title("Predicted and measured target attention")
     ax.grid(True, alpha=0.25)
     ax.legend()
-    fig.savefig(figure_dir / "stage3_theory_vs_empirical_attention.png", bbox_inches="tight")
+    fig.savefig(figure_dir / "theory_vs_empirical_attention.png", bbox_inches="tight")
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(7.2, 4.5))
@@ -558,9 +495,9 @@ def write_figures(output_dir: Path, rows: list[dict[str, Any]]) -> None:
     ax.set_xscale("log")
     ax.set_xlabel("Sequence length")
     ax.set_ylabel("Measured margin delta")
-    ax.set_title("Stage 3 measured margin by length")
+    ax.set_title("Score margin by sequence length")
     ax.grid(True, alpha=0.25)
-    fig.savefig(figure_dir / "stage3_delta_by_length.png", bbox_inches="tight")
+    fig.savefig(figure_dir / "delta_by_length.png", bbox_inches="tight")
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(7.2, 4.5))
@@ -568,9 +505,9 @@ def write_figures(output_dir: Path, rows: list[dict[str, Any]]) -> None:
     ax.set_xscale("log")
     ax.set_xlabel("Sequence length")
     ax.set_ylabel("Mean non-target score std")
-    ax.set_title("Stage 3 non-target score variation")
+    ax.set_title("Variation in non-target scores")
     ax.grid(True, alpha=0.25)
-    fig.savefig(figure_dir / "stage3_non_target_score_std.png", bbox_inches="tight")
+    fig.savefig(figure_dir / "non_target_score_std.png", bbox_inches="tight")
     plt.close(fig)
 
     fig, (ax_acc, ax_logit) = plt.subplots(2, 1, figsize=(7.2, 7.0), sharex=True)
@@ -610,12 +547,12 @@ def write_figures(output_dir: Path, rows: list[dict[str, Any]]) -> None:
     ax_logit.set_ylabel("Mean logit")
     ax_logit.grid(True, alpha=0.25)
     ax_logit.legend()
-    fig.savefig(figure_dir / "stage3_accuracy_and_logits.png", bbox_inches="tight")
+    fig.savefig(figure_dir / "accuracy_and_logits.png", bbox_inches="tight")
     plt.close(fig)
 
 
 def train_model(
-    config: Stage3Config,
+    config: TrainingConfig,
     *,
     device: torch.device,
     output_dir: Path,
@@ -636,7 +573,7 @@ def train_model(
     """
 
     train_lengths = resolved_train_lengths(config)
-    train_loaders = make_multilength_loaders(
+    train_loaders = data.make_multilength_loaders(
         lengths=train_lengths,
         examples_per_length=config.train_examples,
         target_position_mode=config.target_position_mode,
@@ -647,7 +584,7 @@ def train_model(
         shuffle=True,
         seed=config.seed + 1,
     )
-    val_loaders = make_multilength_loaders(
+    val_loaders = data.make_multilength_loaders(
         lengths=train_lengths,
         examples_per_length=config.val_examples,
         target_position_mode=config.target_position_mode,
@@ -737,7 +674,7 @@ def train_model(
 
 
 def main() -> None:
-    """Run the Stage 3 simplified attention experiment."""
+    """Train and evaluate the target detector."""
 
     args = parse_args()
     config = build_config(args)
@@ -764,12 +701,12 @@ def main() -> None:
             "examples_per_train_length": config.train_examples,
             "optimizer_updates": optimizer_updates,
             "resolved_device": str(device),
-            "target_token_id": TARGET_TOKEN_ID,
+            "target_token_id": data.TARGET_TOKEN_ID,
             "target_token_count": config.target_token_count,
-            "target_token_ids": target_token_ids(config.target_token_count),
-            "non_target_token_id": first_non_target_token_id(config.target_token_count),
+            "target_token_ids": data.target_token_ids(config.target_token_count),
+            "non_target_token_id": data.first_non_target_token_id(config.target_token_count),
             "non_target_token_count": config.non_target_token_count,
-            "non_target_token_ids": non_target_token_ids(
+            "non_target_token_ids": data.non_target_token_ids(
                 config.target_token_count,
                 config.non_target_token_count,
             ),
@@ -780,7 +717,7 @@ def main() -> None:
     )
 
     evaluation_results = [
-        evaluate_length(
+        evaluation.evaluate_length(
             model,
             length=length,
             examples=config.test_examples,
@@ -812,7 +749,7 @@ def main() -> None:
         for _, _, _, type_rows in evaluation_results
         for type_row in type_rows
     ]
-    add_train_delta_theory(rows, train_length=train_lengths[0])
+    evaluation.add_train_delta_theory(rows, train_length=train_lengths[0])
     for row in rows:
         row["train_lengths"] = " ".join(str(length) for length in train_lengths)
         row["train_length_count"] = len(train_lengths)
