@@ -40,7 +40,10 @@ To train from initialization, start with the [CPU smoke test](docs/reproduction.
 
 ## Citation
 
-If you use this code, data or analysis, please cite the [research report](https://dnulab.org/student-reports/summer2026/shin.pdf). For reproducibility, you can also include the commit you used. GitHub reads the citation from [CITATION.cff](CITATION.cff).
+If you use this work, please cite the [research report](https://dnulab.org/student-reports/summer2026/shin.pdf).
+
+<details>
+<summary>BibTeX</summary>
 
 ```bibtex
 @techreport{shin2026length,
@@ -52,6 +55,8 @@ If you use this code, data or analysis, please cite the [research report](https:
   url         = {https://dnulab.org/student-reports/summer2026/shin.pdf}
 }
 ```
+
+</details>
 
 ## License
 
