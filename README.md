@@ -37,3 +37,22 @@ To train from initialization, start with the [CPU smoke test](docs/reproduction.
 - [Data](src/data.py) generates synthetic sequences and batches locally.
 - [Training](src/train.py) runs the experiment and saves weights, metrics and diagnostic plots.
 - [Evaluation](src/evaluation.py) measures performance across lengths and compares attention with the theoretical prediction.
+
+## Citation
+
+If you use this code, data or analysis, please cite the [research report](https://dnulab.org/student-reports/summer2026/shin.pdf). For reproducibility, you can also include the commit you used. GitHub reads the citation from [CITATION.cff](CITATION.cff).
+
+```bibtex
+@techreport{shin2026length,
+  author      = {Shin, Aaron},
+  title       = {When Does Length-Aware Attention Generalize in a Reduced Binary Classifier?},
+  institution = {Dickinson College},
+  type        = {Student Research Report},
+  year        = {2026},
+  url         = {https://dnulab.org/student-reports/summer2026/shin.pdf}
+}
+```
+
+## License
+
+The [MIT License](LICENSE) covers the code, documentation, data and figures in this repository. The linked report is published separately and is outside the scope of this license.
