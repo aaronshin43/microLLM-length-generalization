@@ -3,6 +3,7 @@
 Use Python 3.12 and run commands from the repository root. The [report](https://dnulab.org/student-reports/summer2026/shin.pdf) uses synthetic inputs generated locally. The [saved results](../results/attention_scaling/) are included in the repository.
 
 - [Rebuild the tables and figures](#rebuild-the-tables-and-figures) from saved data on CPU.
+- [Run the automated tests](#automated-tests).
 - [Run a CPU smoke test](#cpu-smoke-test) to check training and evaluation.
 - [Retrain one published seed](#retrain-one-seed-from-table-1) on CUDA and compare it with the reference.
 - [Check the verification scope](#verification) or [update an older command](#command-changes).
@@ -86,6 +87,20 @@ py -3.12 -m venv .venv
 python3.12 -m venv .venv
 source .venv/bin/activate
 ```
+
+## Automated tests
+
+With Python 3.12 and the dependencies in `requirements.txt` installed, run the same suite as [GitHub Actions](../.github/workflows/ci.yml) from the repository root.
+
+```shell
+python -m unittest discover -s tests -v
+```
+
+On each push and pull request, CI runs on Linux with CPU PyTorch. It checks synthetic labels and all three scaling rules, trains a small model for eight updates, and checks its checkpoint and evaluation metrics.
+
+The report tests compare both tables with [saved reference rows](../tests/expected/) at printed precision. They render both figures in temporary directories and check the output files and selected numerical values, including the Appendix A score margin. Rendering can vary across systems. The tests leave the published figures untouched.
+
+The badge covers these checks. See [verification](#verification) for separate full training runs.
 
 ## CPU smoke test
 

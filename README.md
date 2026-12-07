@@ -1,5 +1,7 @@
 # Length generalization in micro models
 
+[![CPU tests](https://github.com/aaronshin43/microLLM-length-generalization/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aaronshin43/microLLM-length-generalization/actions/workflows/ci.yml)
+
 Can a model trained on sequences of 10 tokens still detect a single target among 10 million? We study a binary classifier in which one query attends to all tokens. This lets us compute exactly how the target's share of attention changes with sequence length.
 
 [Research report (PDF, DNU Lab)](https://dnulab.org/student-reports/summer2026/shin.pdf) · [Why we studied attention scaling](docs/why-we-studied-attention-scaling.md) · [Reproduction guide](docs/reproduction.md)
@@ -26,6 +28,8 @@ From the repository root, run `python reproduce/table1.py` with Python 3.12 to s
 | [Table 2](docs/reproduction.md#table-2) | `python reproduce/table2.py` | Predicted lengths at which detection fails |
 
 To train from initialization, start with the [CPU smoke test](docs/reproduction.md#cpu-smoke-test) or [replay a published run on CUDA](docs/reproduction.md#retrain-one-seed-from-table-1). The replay accepts all 40 combinations of scaling rule, training budget and seed. We retrained 14 and verified their metrics and weights against the original runs. [Verification details](docs/reproduction.md#verification)
+
+[Run the automated CPU tests](docs/reproduction.md#automated-tests) locally to check training and report reproduction.
 
 ## Code
 
